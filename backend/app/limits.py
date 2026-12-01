@@ -33,6 +33,12 @@ def login(request: Request, username: str) -> None:
     )
 
 
+def sign(request: Request, user_id: uuid.UUID | str) -> None:
+    """A3: every attempt to sign (or create a signing key) checks a password, so it is budgeted
+    like a login, per address and user, before the password is looked at."""
+    enforce("sign", f"{client_ip(request)}|{user_id}", config.SIGN_LIMIT, config.SIGN_WINDOW_SECONDS)
+
+
 def delete_account(request: Request, user_id: uuid.UUID | str) -> None:
     enforce(
         "delete_account",

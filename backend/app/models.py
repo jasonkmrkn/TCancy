@@ -558,3 +558,132 @@ class ProofGrant(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+# --- A3: contract signing ---------------------------------------------------------------
+
+CONTRACT_STATUSES = ("draft", "awaiting_applicant", "completed", "rejected", "cancelled")
+CONTRACT_PARTIES = ("owner", "applicant")
+
+
+class UserSigningKey(Base):
+    """A signing key pair (RSA-3072) and its self-signed certificate. Separate from the A2
+    key-transport keys in user_public_keys: one key, one purpose. The private key is stored only
+    wrapped (AES-256-GCM under a key from PBKDF2 over the user's password)."""
+
+    __tablename__ = "user_signing_keys"
+    __table_args__ = (
+        Index(
+            "uq_user_signing_keys_active", "user_id",
+            unique=True, postgresql_where=text("revoked_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    algorithm: Mapped[str] = mapped_column(Text, nullable=False)
+    public_key_spki: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    certificate_der: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    cert_serial: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    fingerprint: Mapped[str] = mapped_column(Text, nullable=False, index=True)
+    private_key_wrapped: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    kdf_salt: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    kdf_iterations: Mapped[int] = mapped_column(Integer, nullable=False)
+    wrap_nonce: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Contract(Base):
+    __tablename__ = "contracts"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN (%s)" % ", ".join("'%s'" % s for s in CONTRACT_STATUSES),
+            name="ck_contracts_status",
+        ),
+        Index(
+            "uq_contracts_application_current", "application_id",
+            unique=True, postgresql_where=text("status IN ('draft', 'awaiting_applicant', 'completed')"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    application_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("applications.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    applicant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="draft")
+    ext: Mapped[str] = mapped_column(Text, nullable=False, server_default="pdf")
+    size: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    sha256: Mapped[str] = mapped_column(Text, nullable=False)  # of the latest revision
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    close_reason: Mapped[str | None] = mapped_column(Text)
+
+
+class ContractCopy(Base):
+    __tablename__ = "contract_copies"
+    __table_args__ = (
+        UniqueConstraint("contract_id", "algorithm", name="uq_contract_copies_contract_algorithm"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    contract_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("contracts.id", ondelete="CASCADE"), nullable=False
+    )
+    algorithm: Mapped[str] = mapped_column(Text, nullable=False)
+    salt: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    nonce: Mapped[bytes | None] = mapped_column(LargeBinary)
+    storage_key: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    chunk_size: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("4194304"))
+    ciphertext_size: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class ContractSignature(Base):
+    __tablename__ = "contract_signatures"
+    __table_args__ = (
+        CheckConstraint(
+            "party IN (%s)" % ", ".join("'%s'" % s for s in CONTRACT_PARTIES),
+            name="ck_contract_signatures_party",
+        ),
+        UniqueConstraint("contract_id", "party", name="uq_contract_signatures_contract_party"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    contract_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("contracts.id", ondelete="CASCADE"), nullable=False
+    )
+    party: Mapped[str] = mapped_column(Text, nullable=False)
+    signing_key_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("user_signing_keys.id", ondelete="CASCADE"), nullable=False
+    )
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    byte_range_end: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    signed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

@@ -30,6 +30,8 @@ from app.routers import testimonials as testimonials_router
 from app.routers import verify_keys as verify_keys_router
 from app.routers import verify_proof as verify_proof_router
 from app.routers import verify_requests as verify_requests_router
+from app.routers import signing_keys as signing_keys_router
+from app.routers import contracts as contracts_router
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -53,6 +55,8 @@ app.include_router(admin_benchmarks_router.router)
 app.include_router(verify_keys_router.router)
 app.include_router(verify_proof_router.router)
 app.include_router(verify_requests_router.router)
+app.include_router(signing_keys_router.router)
+app.include_router(contracts_router.router)
 
 MiB = 1024 * 1024
 app.add_middleware(
@@ -61,6 +65,10 @@ app.add_middleware(
     limits={
         ("POST", "/api/v1/me/documents"): 51 * MiB,  # 50 MiB video + form overhead
         ("POST", "/api/v1/me/verification-proof"): 6 * MiB,  # 5 MiB proof + form overhead
+        ("POST", "/api/v1/signatures/verify"): 11 * MiB,  # 10 MiB contract + form overhead
+    },
+    patterns={
+        ("POST", r"/api/v1/applications/[^/]+/contract"): 11 * MiB,
     },
 )
 app.add_middleware(OriginCheckMiddleware, allowed_origin=config.FRONTEND_ORIGIN)
