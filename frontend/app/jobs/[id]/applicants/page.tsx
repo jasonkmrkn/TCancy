@@ -15,7 +15,6 @@ import {
   Phone,
 } from '@phosphor-icons/react';
 import { stagger } from '@/components/AuthShell';
-import ContractUpload from '@/components/contracts/ContractUpload';
 import Chip from '@/components/Chip';
 import { FormAlert, inputClass } from '@/components/FormField';
 import { SECTION_LABEL } from '@/components/home/Band';
@@ -339,8 +338,6 @@ function ApplicantPanel({ item, onChanged }: { item: Item; onChanged: (status: s
                 </p>
               )}
             </section>
-
-            {current === 'accepted' && <ContractUpload applicationId={item.id} />}
           </div>
         </div>
       )}

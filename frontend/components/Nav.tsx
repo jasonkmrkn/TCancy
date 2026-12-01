@@ -30,9 +30,6 @@ export function accountMenuFor(user: User | null): Item[] {
       { href: '/applications', label: 'My applications' },
       { href: '/documents', label: 'Documents' },
       { href: '/testimonials', label: 'Testimonials' },
-      { href: '/contracts', label: 'Contracts' },
-      { href: '/signing-key', label: 'Signing key' },
-      { href: '/verify-signature', label: 'Verify signature' },
       { href: '/profile', label: 'Profile' },
     ];
   }
@@ -40,18 +37,12 @@ export function accountMenuFor(user: User | null): Item[] {
     return [
       { href: '/dashboard', label: 'Dashboard' },
       { href: '/jobs', label: 'My vacancies' },
-      { href: '/contracts', label: 'Contracts' },
-      { href: '/signing-key', label: 'Signing key' },
-      { href: '/verify-signature', label: 'Verify signature' },
       { href: '/profile', label: 'Profile' },
     ];
   }
   return [
     { href: '/dashboard', label: 'Dashboard' },
     { href: '/admin', label: 'Admin' },
-    { href: '/contracts', label: 'Contracts' },
-    { href: '/signing-key', label: 'Signing key' },
-    { href: '/verify-signature', label: 'Verify signature' },
   ];
 }
 
