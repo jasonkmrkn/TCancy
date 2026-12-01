@@ -352,7 +352,8 @@ def test_openssl_reads_the_certificate(tmp_path, cert):
     (tmp_path / "c.der").write_bytes(cert)
     r = _run("x509", "-inform", "DER", "-in", str(tmp_path / "c.der"), "-text", "-noout")
     assert r.returncode == 0, r.stderr
-    assert "Subject: O=TCancy, CN=budi" in r.stdout and "Issuer: O=TCancy, CN=budi" in r.stdout
+    text = r.stdout.replace(" = ", "=")  # OpenSSL < 3.2 prints "O = TCancy", newer "O=TCancy"
+    assert "Subject: O=TCancy, CN=budi" in text and "Issuer: O=TCancy, CN=budi" in text
     assert "X509v3 Key Usage: critical" in r.stdout
     assert "Digital Signature, Non Repudiation" in r.stdout
     assert "X509v3 Subject Key Identifier" in r.stdout and "sha256WithRSAEncryption" in r.stdout
