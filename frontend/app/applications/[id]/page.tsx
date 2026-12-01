@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, ArrowUpRight, Check, CheckCircle, FilePdf, FileVideo } from '@phosphor-icons/react';
 import { stagger } from '@/components/AuthShell';
+import ContractLink from '@/components/contracts/ContractLink';
 import { FormAlert, textareaClass } from '@/components/FormField';
 import { SECTION_LABEL } from '@/components/home/Band';
 import type { Job } from '@/components/JobCard';
@@ -332,6 +333,8 @@ export default function ApplicationDetailPage() {
               )}
             </section>
           )}
+
+          {app.status === 'accepted' && <ContractLink applicationId={app.id} />}
 
           {app.status === 'accepted' && (
             <section
