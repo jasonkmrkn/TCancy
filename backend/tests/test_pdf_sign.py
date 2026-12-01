@@ -247,3 +247,43 @@ def test_a_byte_changed_inside_the_range_is_left_to_the_hash_check():
     assert statuses(tampered) == [None, None]  # the structure is intact: S5 reports TAMPERED
     sig = pdf_sign.extract(tampered)[0]
     assert pdf_sign.signed_content(tampered, sig.byte_range) != pdf_sign.signed_content(two, sig.byte_range)
+
+
+# ---------- check: rule 4, what a later revision may change ----------
+
+def test_salary_changed_in_the_applicants_revision():
+    _, one, _ = two_signed()
+
+    def raise_salary(w):
+        w.pages[0]["/Contents"].get_object().set_data(b"BT /F1 12 Tf 20 200 Td (Gaji: Rp 99.000.000) Tj ET")
+
+    forged = sign(append_revision(one, raise_salary), APPLICANT, fake_cms(2))
+    first, second = pdf_sign.check(forged)
+    assert first.status == "MODIFIED_AFTER_SIGNING" and second.status is None
+    assert any("changed" in r for r in first.reasons)
+
+
+def test_an_annotation_slipped_in_before_the_second_signature():
+    _, one, _ = two_signed()
+
+    def add_note(w):
+        note = DictionaryObject({
+            NameObject("/Type"): NameObject("/Annot"), NameObject("/Subtype"): NameObject("/FreeText"),
+            NameObject("/Rect"): ArrayObject([NumberObject(10), NumberObject(10), NumberObject(200), NumberObject(40)]),
+        })
+        w.pages[0][NameObject("/Annots")].append(w._add_object(note))
+
+    forged = sign(append_revision(one, add_note), APPLICANT, fake_cms(2))
+    assert statuses(forged) == ["MODIFIED_AFTER_SIGNING", None]
+
+
+def test_metadata_changed_before_the_second_signature():
+    _, one, _ = two_signed()
+    forged = sign(append_revision(one, lambda w: w.add_metadata({"/Title": "Kontrak palsu"})), APPLICANT, fake_cms(2))
+    assert statuses(forged) == ["MODIFIED_AFTER_SIGNING", None]
+
+
+def test_a_page_added_before_the_second_signature():
+    _, one, _ = two_signed()
+    forged = sign(append_revision(one, lambda w: w.add_blank_page(300, 300)), APPLICANT, fake_cms(2))
+    assert statuses(forged) == ["MODIFIED_AFTER_SIGNING", None]
