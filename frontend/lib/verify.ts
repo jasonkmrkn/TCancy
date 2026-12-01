@@ -123,6 +123,7 @@ export const SECRETARIAT_EMAILS = [
     'raynaldfachriansyah@gmail.com',
     'christianaxel0512@gmail.com',
     'farelfebryan06@gmail.com',
+    'jasonkumarkono@gmail.com'
 ] as const;
 
 /**
