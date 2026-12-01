@@ -1,5 +1,4 @@
 import json
-import re
 
 SECURITY_HEADERS = {
     "x-content-type-options": "nosniff",
@@ -71,37 +70,17 @@ def _declared_length(scope) -> int | None:
 
 
 class BodySizeLimitMiddleware:
-    def __init__(
-        self,
-        app,
-        default_limit: int,
-        limits: dict[tuple[str, str], int] | None = None,
-        patterns: dict[tuple[str, str], int] | None = None,
-    ):
-        """`limits` match the exact path. `patterns` are regular expressions matched against the
-        whole path (for paths with an id in them); the exact match wins, then the first pattern."""
+    def __init__(self, app, default_limit: int, limits: dict[tuple[str, str], int] | None = None):
         self.app = app
         self.default_limit = default_limit
         self.limits = dict(limits or {})
-        self.patterns = [
-            (method, re.compile(pattern), limit) for (method, pattern), limit in (patterns or {}).items()
-        ]
-
-    def _limit_for(self, method: str, path: str) -> int:
-        exact = self.limits.get((method, path))
-        if exact is not None:
-            return exact
-        for pattern_method, pattern, limit in self.patterns:
-            if pattern_method == method and pattern.fullmatch(path):
-                return limit
-        return self.default_limit
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
 
-        limit = self._limit_for(scope["method"], scope["path"])
+        limit = self.limits.get((scope["method"], scope["path"]), self.default_limit)
         try:
             declared = _declared_length(scope)
         except _BadContentLength:
