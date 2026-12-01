@@ -257,3 +257,103 @@ def embed(prepared: Prepared, cms: bytes) -> bytes:
     if len(hex_cms) > room:
         raise PdfSignError("SIGNATURE_TOO_LARGE")
     return prepared.pdf[:a + 1] + hex_cms.ljust(room, b"0") + prepared.pdf[b - 1:]
+
+
+# --- extracting and checking ---------------------------------------------------------------
+
+
+def _der_length(data: bytes) -> int:
+    """Length of the outer TLV, so the zero padding after the DER can be cut off."""
+    if len(data) < 2:
+        return 0
+    first = data[1]
+    if first < 0x80:
+        return 2 + first
+    n = first & 0x7F
+    if n == 0 or n > 4 or len(data) < 2 + n:
+        return 0
+    return 2 + n + int.from_bytes(data[2:2 + n], "big")
+
+
+def _text(value) -> str | None:
+    return None if value is None else str(value)
+
+
+def extract(data: bytes) -> list[Signature]:
+    """Every signature in the AcroForm, sorted by the end of its ByteRange."""
+    reader = _reader(data)
+    found = []
+    for field in _sig_fields(reader):
+        sig = field.get("/V")
+        sig = sig.get_object() if sig is not None else None
+        if not isinstance(sig, DictionaryObject):
+            continue
+        try:
+            byte_range = tuple(int(x) for x in sig.get("/ByteRange", []))
+        except (TypeError, ValueError):
+            byte_range = ()
+        contents = sig.get("/Contents")
+        if isinstance(contents, TextStringObject):
+            raw = contents.get_original_bytes()
+        elif isinstance(contents, ByteStringObject):
+            raw = bytes(contents)
+        else:
+            raw = b""
+        found.append((byte_range, raw[:_der_length(raw)], sig))
+    found.sort(key=lambda f: f[0][2] + f[0][3] if len(f[0]) == 4 else -1)
+    return [
+        Signature(i, br, cms, _text(sig.get("/Name")), _text(sig.get("/Reason")), _text(sig.get("/M")))
+        for i, (br, cms, sig) in enumerate(found, start=1)
+    ]
+
+
+def _revision_ends(data: bytes) -> set[int]:
+    return {m.end() for m in _EOF.finditer(data)}
+
+
+def _rule1(data: bytes, sig: Signature, ends: set[int]) -> list[str]:
+    """ByteRange starts at 0, its gap is exactly this signature's hex /Contents, it ends on a %%EOF."""
+    br = sig.byte_range
+    if len(br) != 4 or any(x < 0 for x in br):
+        return ["ByteRange is not four non-negative numbers"]
+    a, b, c, d = br
+    reasons = []
+    if a != 0:
+        reasons.append("ByteRange does not start at 0")
+    if c + d > len(data):
+        reasons.append("ByteRange runs past the end of the file")
+    gap = data[b:c]
+    if c <= b or not _HEX_GAP.fullmatch(gap) or len(gap) % 2:
+        reasons.append("the gap is not a hex string")
+    else:
+        inside = bytes.fromhex(gap[1:-1].decode())
+        if not sig.cms or inside != sig.cms.ljust(len(inside), b"\0"):
+            reasons.append("the gap is not this signature's /Contents")
+        elif not data[:b].rstrip().endswith(b"/Contents"):
+            reasons.append("the gap is not the /Contents value")
+    if c + d not in ends:
+        reasons.append("ByteRange does not end at the end of a revision")
+    return reasons
+
+
+def check(data: bytes) -> list[Check]:
+    """Structure of every signature: rule 1 (MALFORMED), rules 3 and 4 (MODIFIED_AFTER_SIGNING).
+
+    status None means the structure is fine; the CMS still has to be checked (rule 2, S5).
+    """
+    sigs = extract(data)
+    ends = _revision_ends(data)
+    trailing = bool(sigs) and sigs[-1].end != len(data)
+    results, seen = [], set()
+    for sig in sigs:
+        reasons = _rule1(data, sig, ends)
+        if sig.end in seen:
+            reasons.append("two signatures end at the same revision")
+        seen.add(sig.end)
+        if reasons:
+            results.append(Check(sig.index, "MALFORMED", reasons))
+        elif trailing:  # rule 3
+            results.append(Check(sig.index, "MODIFIED_AFTER_SIGNING", ["bytes follow the last signature"]))
+        else:
+            results.append(Check(sig.index, None, []))
+    return results
