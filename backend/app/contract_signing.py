@@ -17,7 +17,6 @@ verifies, so contracts signed before a key change stay valid.
 The password and the private key are never stored or logged; their variables are deleted after
 use (best effort: Python may keep copies). Audit and rate limiting belong to the router.
 """
-import functools
 import hashlib
 import hmac
 import uuid
@@ -160,10 +159,9 @@ def sign(db: Session, contract: Contract, user: User, password: str) -> Contract
         del pkcs8
         prepared = pdf_sign.prepare(pdf, user.username, _REASONS[party], now)
         digest = hashlib.sha256(pdf_sign.signed_content(prepared.pdf, prepared.byte_range)).digest()
-        signer = functools.partial(sig_crypto.sign_digest, d, n, e)  # no closure over d
+        cms = der.build_cms(digest, bytes(key.certificate_der),
+                            lambda h: sig_crypto.sign_digest(d, n, e, h), now)
         del d
-        cms = der.build_cms(digest, bytes(key.certificate_der), signer, now)
-        del signer
         signed = pdf_sign.embed(prepared, cms)
 
         row = ContractSignature(
