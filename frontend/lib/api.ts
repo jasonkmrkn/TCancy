@@ -56,6 +56,7 @@ const MESSAGES: Record<string, string> = {
   CONSENT_REQUIRED: 'Please accept all the consent statements to apply.',
   INVALID_CONSENT: 'One of the consent statements is not valid.',
   NO_PROOF: 'The alumni has not uploaded a proof yet.',
+  RATE_LIMITED: 'Too many attempts. Wait a few minutes and try again.',
   INTEGRITY_ERROR: 'The stored proof failed its integrity check.',
   NO_PUBLIC_KEY: 'No active public key is registered for this admin.',
   GRANT_ENDED: 'This access has ended and the proof is no longer available.',
@@ -67,6 +68,15 @@ const MESSAGES: Record<string, string> = {
   GRANT_NOT_FOUND: 'Access grant not found.',
   KEY_NOT_FOUND: 'Public key not found.',
   INVALID_PUBLIC_KEY: 'The public key is not valid.',
+  CONTRACT_EXISTS: 'This application already has a contract.',
+  CONTRACT_NOT_FOUND: 'Contract not found.',
+  CONTRACT_STATE: 'This contract cannot do that in its current state.',
+  NOT_A_PDF: 'The contract must be a PDF file.',
+  PDF_UNSUPPORTED: 'This PDF cannot be signed (encrypted or damaged).',
+  OWNER_SIGNATURE_INVALID: 'The signature of the vacancy owner is not valid, so this contract cannot be signed.',
+  NO_SIGNING_KEY: 'Create a signing key before you sign.',
+  SIGNING_KEY_EXPIRED: 'Your signing key has expired. Create a new one.',
+  SIGNING_KEY_NOT_FOUND: 'You do not have a signing key yet.',
 };
 
 export function messageFor(code: string, fallback: string): string {

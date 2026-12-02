@@ -4,6 +4,11 @@ backend/app/routers/verify_keys.py @axelprb
 backend/app/routers/verify_proof.py @axelprb
 backend/app/routers/verify_requests.py @jasonkmrkn
 backend/app/routers/admin.py @jasonkmrkn
+backend/app/sig_crypto.py @axelprb
+backend/app/der.py @axelprb
+backend/app/contract_signing.py @axelprb
+backend/app/pdf_sign.py @jasonkmrkn
+backend/app/routers/contracts.py @jasonkmrkn
 frontend/ @febryannnn
 frontend/lib/api.ts @febryannnn @rrraynald
 .github/ @rrraynald

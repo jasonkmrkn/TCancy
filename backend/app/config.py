@@ -110,7 +110,6 @@ REFRESH_TOKEN_DAYS = 7
 _proof_roots = {version: _kek_env(f"PROOF_KEK_V{version}") for version in (1, 2, 3)}
 PROOF_KEKS = {version: key for version, key in _proof_roots.items() if key is not None}
 PROOF_KEK_VERSION = _int_env("PROOF_KEK_VERSION", 1, 1, 3)
-# With no slot filled (old tests, local dev) nothing is checked; PROOF_KEKS is just empty.
 if PROOF_KEKS and PROOF_KEK_VERSION not in PROOF_KEKS:
     raise ValueError(
         f"PROOF_KEK_VERSION={PROOF_KEK_VERSION} points to an empty slot; fill PROOF_KEK_V{PROOF_KEK_VERSION} "
@@ -121,6 +120,14 @@ PROOF_MAX_BYTES = 5 * 1024 * 1024
 PROOF_CHUNK_SIZE = 4 * 1024 * 1024
 PROOF_REQUEST_TTL_DAYS = 14
 ADMIN_KEY_TTL_DAYS = 365
+
+# A3: contract signing. The private signing key is wrapped with AES-256-GCM under
+SIGN_PBKDF2_ITERATIONS = 600_000
+SIGNING_KEY_TTL_DAYS = 365
+SIG_PLACEHOLDER_BYTES = 8192 
+CONTRACT_MAX_BYTES = 10 * 1024 * 1024
+SIGN_LIMIT = _int_env("RATE_SIGN_LIMIT", 5, 1, 1_000_000)
+SIGN_WINDOW_SECONDS = _int_env("RATE_SIGN_WINDOW_SECONDS", 300, 1, 86_400)
 
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "true").strip().lower() not in ("0", "false", "no")
 
